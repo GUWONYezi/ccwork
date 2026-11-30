@@ -297,4 +297,89 @@ describe('TrashList', () => {
 
     expect(screen.getByRole('button', { name: '(제목 없음) 복구' })).toBeInTheDocument();
   });
+
+  // T1 (Trash 이슈 4)
+  it('should 각 항목에 "{제목} 영구 삭제" 버튼을 표시 when 휴지통 노트가 여러 개', () => {
+    const notes = [
+      createTrashedNote({ id: 'test-1', title: '첫째 노트' }),
+      createTrashedNote({ id: 'test-2', title: '둘째 노트' }),
+    ];
+
+    render(
+      <TrashList
+        notes={notes}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '첫째 노트 영구 삭제' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '둘째 노트 영구 삭제' })).toBeInTheDocument();
+  });
+
+  // T2 (Trash 이슈 4)
+  it('should onDelete를 해당 id로 호출 when 항목의 영구 삭제 버튼 클릭', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const notes = [
+      createTrashedNote({ id: 'test-1', title: '첫째 노트' }),
+      createTrashedNote({ id: 'test-2', title: '둘째 노트' }),
+    ];
+    render(
+      <TrashList
+        notes={notes}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={onDelete}
+        onBack={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '둘째 노트 영구 삭제' }));
+
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith('test-2');
+  });
+
+  // T3 (Trash 이슈 4)
+  it('should onSelect를 호출하지 않음 when 영구 삭제 버튼 클릭', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      <TrashList
+        notes={[createTrashedNote({ id: 'test-1', title: '첫째 노트' })]}
+        selectedId={null}
+        onSelect={onSelect}
+        onRestore={vi.fn()}
+        onDelete={onDelete}
+        onBack={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '첫째 노트 영구 삭제' }));
+
+    expect(onDelete).toHaveBeenCalledTimes(1); // 영구 삭제 버튼이 동작했음을 먼저 확인
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  // T4 (Trash 이슈 4)
+  it('should "(제목 없음) 영구 삭제" 버튼을 표시 when 제목이 빈 노트', () => {
+    render(
+      <TrashList
+        notes={[createTrashedNote({ id: 'test-1', title: '' })]}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '(제목 없음) 영구 삭제' })).toBeInTheDocument();
+  });
 });

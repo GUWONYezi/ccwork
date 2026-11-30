@@ -5,10 +5,18 @@ interface TrashListProps {
   selectedId: string | null; // 선택된 항목 강조용
   onSelect: (id: string) => void; // 항목 클릭 시 호출
   onRestore: (id: string) => void; // 복구 버튼 클릭 시 호출 (복구 Confirm 요청)
+  onDelete?: (id: string) => void; // 영구 삭제 버튼 클릭 시 호출 (영구 삭제 Confirm 요청)
   onBack: () => void;
 }
 
-export function TrashList({ notes, selectedId, onSelect, onRestore, onBack }: TrashListProps) {
+export function TrashList({
+  notes,
+  selectedId,
+  onSelect,
+  onRestore,
+  onDelete,
+  onBack,
+}: TrashListProps) {
   return (
     <div className="flex flex-col gap-[1.4rem]">
       {/* 돌아가기 */}
@@ -54,6 +62,17 @@ export function TrashList({ notes, selectedId, onSelect, onRestore, onBack }: Tr
                 className="shrink-0 rounded-md px-2 py-1 text-xs text-tertiary hover:bg-tertiary/2 cursor-pointer"
               >
                 복구
+              </button>
+              <button
+                type="button"
+                aria-label={`${title} 영구 삭제`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete?.(note.id);
+                }}
+                className="shrink-0 rounded-md px-2 py-1 text-xs text-on-surface-variant hover:text-status-error transition-colors cursor-pointer"
+              >
+                영구 삭제하기
               </button>
             </div>
             <p className="text-xs uppercase tracking-[0.05em] text-on-surface-variant mt-2">
