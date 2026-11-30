@@ -64,7 +64,9 @@ description: 이슈 하나를 사용자 승인 없이 끝까지 자동 주행하
 ### 0-A. 메인이 직접 (읽기 전용 + 브랜치 생성). 하나라도 어긋나면 STOP.
 
 1. **AC 존재**: `gh issue list --state all --limit 100 --json number,title`로 `{기능} [N]` 이슈를 찾아 `{G}` 확정, `gh issue view {G}` 본문에 AC가 있는지 확인. 없음/중복/AC 없음 → STOP(`no_ac`).
-2. **git status clean**: `git status --short`가 **완전히 비어 있어야** 한다(`db.json` 포함, 예외 없음). 아니면 STOP(`dirty_tree`, 변경 파일 나열).
+2. **git status clean (`db.json`만 예외)**: `git status --short`에서 **`db.json`을 제외한** 항목이 비어 있어야 한다. `db.json`은 json-server가 런타임에 직접 수정하는 파일이라 수정 상태(` M db.json`)를 허용한다. 그 외 파일이 변경/추가돼 있으면 STOP(`dirty_tree`, 변경 파일 나열).
+   - `db.json`이 수정돼 있으면 `git hash-object db.json` 값을 **시작 기준**으로 기록한다. 이후 단계의 `db_json_touched`는 "subagent가 이 기준 대비 `db.json`을 바꿨는가"를 뜻한다(원래 수정돼 있던 것은 해당하지 않음). 수정돼 있지 않으면 기준은 `HEAD`의 `db.json`이다.
+   - `db.json`은 어떤 단계에서도 커밋·스테이징하지 않는다(8단계에서 제외). 되돌리거나 덮어쓰지도 않는다.
 3. **base 브랜치**: 현재 브랜치가 `feature/<spec>`(= `feature/{feature}`)이어야 한다. 아니면 STOP(`wrong_base`). 선행 이슈 의존성이 있으면 base에 머지돼 있어야 하며 확인 불가하면 STOP.
 4. **작업 브랜치 분기**: `git switch -c feature/{feature}-{slug} feature/{feature}`. `{slug}`는 이슈 제목에서 규칙적으로 도출한 영문 kebab-case(모호하면 STOP `slug_ambiguous`). 이미 있으면 STOP(`branch_exists`). 이 이름을 8단계에서 재사용한다.
 
@@ -154,7 +156,7 @@ Red의 원칙은 "새 동작을 검증하는 테스트가 구현 전에 실패�
 
 | 단계          | STOP 조건                                                                                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| preflight 0-A | AC 없음, dirty tree, base 불일치, 브랜치 분기 실패, 인자 오류                                                                                              |
+| preflight 0-A | AC 없음, dirty tree(`db.json` 제외), base 불일치, 브랜치 분기 실패, 인자 오류                                                                              |
 | 0-B / 0-C     | 점검 불가, 백업 코멘트 실패(백업 전에는 GitHub 본문 수정 금지), `passed=false`                                                                             |
 | scenarios     | 이슈 못 찾음/중복, `ac_uncovered` 비어있지 않음                                                                                                            |
 | signature     | `test_files_touched=true`                                                                                                                                  |
