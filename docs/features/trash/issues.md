@@ -60,12 +60,12 @@
 
 ### 설명
 
-휴지통 목록에서 노트를 선택하면 메인 영역에 제목과 내용을 읽기 전용으로 보여준다. 복구/영구 삭제 전에 어떤 노트인지 확인하는 단계이며, 이슈 3·4의 입력이 된다. 휴지통 뷰에서 뷰 상태가 섞이지 않도록, 헤더 '+ 새 노트'를 누르면 일반 목록으로 전환해 작성 모드로 여는 조립 규칙도 함께 다룬다(뷰 전환과 선택 해제를 한 곳에서 다루기 위해 묶음).
+휴지통 목록에서 노트를 선택하면 메인 영역에 제목, 태그, 내용을 읽기 전용으로 보여준다. 복구/영구 삭제 전에 어떤 노트인지 확인하는 단계이며, 이슈 3·4의 입력이 된다. 휴지통 뷰에서 뷰 상태가 섞이지 않도록, 헤더 '+ 새 노트'를 누르면 일반 목록으로 전환해 작성 모드로 여는 조립 규칙도 함께 다룬다(뷰 전환과 선택 해제를 한 곳에서 다루기 위해 묶음).
 
 ### 관통 범위
 
 - 상태: `App`에 휴지통 선택 상태(`selectedTrashId`) 추가
-- 표현: `NotePreview`(제목, 내용, 편집 불가), `TrashList` 항목의 선택 상태
+- 표현: `NotePreview`(제목, 태그, 내용, 편집 불가), `TrashList` 항목의 선택 상태. 태그 칩은 기존 `Tag`/`TagList`의 `onDelete`를 옵셔널로 바꿔 읽기 전용으로 재사용
 - 조립: `App`이 휴지통 뷰일 때 `main`에 `NotePreview`를, 일반 뷰일 때 `NoteEditor`를 주입. `handleNewNote`가 `sidebarView`를 일반으로 되돌리고 휴지통 선택을 해제한 뒤 생성 모드를 켠다
 
 ### 완료조건 (Acceptance Criteria)
@@ -74,6 +74,7 @@
 - [ ] Given 미리보기가 표시되어 있다, When 메인 영역을 본다, Then 입력창/저장 버튼 없이 읽기 전용이며 편집할 수 없다.
 - [ ] Given 휴지통 노트가 선택되어 있지 않다, When 휴지통 뷰를 연다, Then 메인 영역은 비어 있거나 안내 문구를 보여준다.
 - [ ] Given 휴지통 노트가 선택되어 있다, When 일반 목록으로 돌아간다, Then 메인 영역은 일반 `NoteEditor`로 돌아가고 휴지통 선택은 해제된다.
+- [ ] Given 태그가 있는 휴지통 노트를 선택했다, When 미리보기를 본다, Then 제목과 내용 사이에 태그가 읽기 전용(삭제 버튼 없음)으로 표시되고, 태그가 없으면 태그 영역이 나타나지 않는다.
 - [ ] Given 제목/내용이 비어 있는 휴지통 노트다, When 선택한다, Then `(제목 없음)`, `(내용 없음)` 표시가 기존 `NoteItem`과 같은 방식으로 보인다.
 - [ ] Given 휴지통 뷰가 열려 있다, When 헤더의 '+ 새 노트'를 누른다, Then 사이드바가 일반 목록으로 전환되고 메인 영역에 빈 `NoteEditor`가 생성 모드로 열린다.
 - [ ] Given 휴지통 노트를 미리보기 중이다, When '+ 새 노트'를 누른다, Then 휴지통 선택이 해제되고 미리보기가 사라진다.
@@ -98,8 +99,10 @@
 - [ ] Given 휴지통에 노트가 있다, When 항목의 '복구'를 누른다, Then `Confirm`이 나타나고 아직 복구되지 않는다.
 - [ ] Given 복구 `Confirm`이 떠 있다, When 취소를 누른다, Then 서버 호출 없이 닫히고 노트는 휴지통에 남는다.
 - [ ] Given 복구 `Confirm`이 떠 있다, When 확인을 누른다, Then `PATCH`로 `deletedAt`이 제거(`null`)되고 `updatedAt`이 현재 일시로 갱신된다.
-- [ ] Given 복구가 성공했다, When 목록을 본다, Then 휴지통 목록에서 그 노트가 사라지고 일반 목록에 다시 나타난다.
+- [ ] Given 복구가 성공했다, When 목록을 본다, Then 휴지통 목록에서 그 노트가 사라지고(휴지통 뷰는 유지), 일반 목록으로 돌아가면 그 노트가 나타난다.
+- [ ] Given 태그가 있는 휴지통 노트를 복구했다, When 일반 목록을 본다, Then 그 노트의 태그가 보존되어 카드에 태그 개수가 표시된다.
 - [ ] Given 복구한 노트를 미리보기 중이었다, When 복구가 끝난다, Then 사이드바는 휴지통 뷰에 머물고 미리보기는 비워진다.
+- [ ] Given 노트를 복구했다, When 일반 목록으로 돌아간다, Then 복구한 노트는 자동으로 선택되지 않고 메인은 선택 안내 문구를 보여준다.
 - [ ] Given 복구한 노트다, When 일반 목록에서 날짜를 본다, Then 수정일이 복구 시각으로 표시된다.
 - [ ] Given 복구 요청이 서버 오류로 실패한다, When 확인을 누른다, Then `alert`로 실패를 알리고 노트는 휴지통에 남는다.
 
@@ -116,6 +119,7 @@
 - 상태: `NotesContext.deleteNote`를 영구 삭제로 사용(전체 배열에서 제거), `useConfirmAction` 재사용
 - 표현: `TrashList` 항목에 '영구 삭제' 버튼
 - 조립: 영구 삭제한 노트가 미리보기 중이면 선택 해제
+- 영향 점검 반영(#11 복구 이슈 머지 결과): `TrashList`에 `onDelete: (id: string) => void`(영구 삭제 Confirm 요청) 추가, 항목 버튼 `aria-label`은 `${제목 또는 '(제목 없음)'} 영구 삭제`, 클릭은 항목 선택으로 번지지 않게 `stopPropagation`(복구 버튼과 같은 방식). `App`의 `TrashSidebar`가 `useNotes().deleteNote`와 복구용과 별개의 `useConfirmAction<string>`으로 영구 삭제 `Confirm`(title '영구 삭제', 되돌릴 수 없다는 한국어 본문)을 렌더링하고, 성공 후 `onDeleted(id)`를 호출한다. `handleDeleted`는 `id === selectedTrashId`일 때만 선택 해제하며 휴지통 뷰는 유지한다. 실패 시 `console.error` + `alert('영구 삭제에 실패했습니다')`. 기존 `TrashList.test.tsx`의 render 호출에 `onDelete`를 추가한다.
 
 ### 완료조건 (Acceptance Criteria)
 
@@ -125,6 +129,9 @@
 - [ ] Given 영구 삭제한 노트를 미리보기 중이었다, When 삭제가 끝난다, Then 미리보기가 비워진다.
 - [ ] Given 영구 삭제가 끝났다, When 앱을 새로고침한다, Then 그 노트는 일반 목록에도 휴지통에도 나타나지 않는다.
 - [ ] Given 영구 삭제 요청이 서버 오류로 실패한다, When 확인을 누른다, Then `alert`로 실패를 알리고 노트는 휴지통에 남는다.
+- [ ] Given 휴지통 항목이 있다, When '영구 삭제' 버튼을 누른다, Then 항목 선택(미리보기 전환)은 일어나지 않는다.
+- [ ] Given 영구 삭제 `Confirm`의 확인을 연속으로 두 번 누른다, When 처리가 끝난다, Then `DELETE`는 한 번만 호출된다.
+- [ ] Given 다른 노트를 미리보기 중이다, When 미리보기 중이 아닌 노트를 영구 삭제한다, Then 미리보기는 그대로 유지되고 사이드바는 휴지통 뷰에 머문다.
 
 ---
 
@@ -139,6 +146,7 @@
 - 상태: `NotesContext`에 `emptyTrash` 추가(휴지통 노트 각각 `DELETE`), `useConfirmAction` 재사용
 - 표현: `TrashList`(또는 휴지통 뷰 헤더)에 '휴지통 비우기' 버튼
 - 조립: 비우기 후 미리보기 선택 해제
+- 영향 점검 반영(#12 영구 삭제 이슈 머지 결과): `emptyTrash`는 `Promise.allSettled`로 휴지통 노트 각각에 `DELETE`를 호출하고, 성공한 id만 한 번의 `setAllNotes`로 전체 배열에서 제거한 뒤 하나라도 실패하면 `Error`를 throw한다(재조회 없음). `NotesContextType`에 `emptyTrash: () => Promise<void>`를 추가한다. `TrashList`에는 `onEmpty?: () => void`(비우기 Confirm 요청)를 `onDelete`와 같은 옵셔널 방식으로 추가해 '휴지통 비우기' 버튼(`aria-label="휴지통 비우기"`)을 두고, 휴지통이 비어 있으면 `disabled`로 한다. `App`의 `TrashSidebar`는 복구용/영구 삭제용과 별개의 세 번째 `useConfirmAction` 인스턴스(대상은 `null`이 아닌 값, 예: `true`)로 비우기 `Confirm`(variant `error`, title '휴지통 비우기', 되돌릴 수 없다는 한국어 본문)을 렌더링하고, 성공 후 `onEmptied()`로 `selectedTrashId`를 해제한다(휴지통 뷰 유지). 실패 시 `console.error` + `alert('휴지통 비우기에 실패했습니다')`이며, 부분 실패 시 `trashedNotes`에서 사라진 노트의 미리보기는 `TrashPreview`가 비운다. 이중 클릭 가드는 `useConfirmAction`이 제공한다. 기존 `TrashList.test.tsx`의 render 호출에 `onEmpty`를 추가하고 `NotesContext.test.tsx`에 `emptyTrash` 케이스를 추가한다.
 
 ### 완료조건 (Acceptance Criteria)
 
@@ -148,3 +156,6 @@
 - [ ] Given 휴지통이 비어 있다, When 휴지통 뷰를 본다, Then '휴지통 비우기' 버튼이 비활성화되거나 보이지 않는다.
 - [ ] Given 비우기를 해도 일반 노트가 있다, When 일반 목록으로 돌아간다, Then 일반 노트는 그대로 남아 있다.
 - [ ] Given 비우기 중 일부 `DELETE`가 실패한다, When 처리가 끝난다, Then `alert`로 실패를 알리고 삭제에 성공한 노트만 목록에서 제거되며 실패한 노트는 휴지통에 남는다.
+- [ ] Given 휴지통 항목을 미리보기 중이다, When 비우기를 확인한다, Then 휴지통 뷰는 유지되고 미리보기가 비워진다.
+- [ ] Given 비우기 `Confirm`의 확인을 연속으로 두 번 누른다, When 처리가 끝난다, Then 각 노트의 `DELETE`는 한 번씩만 호출된다.
+- [ ] Given 비우기 중 일부 `DELETE`가 실패한다, When 처리가 끝난다, Then 사이드바는 휴지통 뷰에 머물고 실패한 노트가 미리보기 중이었다면 미리보기는 유지된다.
