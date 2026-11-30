@@ -45,6 +45,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -65,6 +66,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -82,6 +84,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={onBack}
       />,
     );
@@ -98,6 +101,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -119,6 +123,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={onSelect}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -142,6 +147,7 @@ describe('TrashList', () => {
         selectedId="test-2"
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -163,6 +169,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={onSelect}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={onBack}
       />,
     );
@@ -176,6 +183,7 @@ describe('TrashList', () => {
         selectedId="test-1"
         onSelect={onSelect}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={onBack}
       />,
     );
@@ -188,6 +196,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={onSelect}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={onBack}
       />,
     );
@@ -206,6 +215,7 @@ describe('TrashList', () => {
         selectedId="no-such-id"
         onSelect={onSelect}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -230,6 +240,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -252,6 +263,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={onRestore}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -273,6 +285,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={onSelect}
         onRestore={onRestore}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -291,6 +304,7 @@ describe('TrashList', () => {
         selectedId={null}
         onSelect={vi.fn()}
         onRestore={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -312,6 +326,7 @@ describe('TrashList', () => {
         onSelect={vi.fn()}
         onRestore={vi.fn()}
         onDelete={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -335,6 +350,7 @@ describe('TrashList', () => {
         onSelect={vi.fn()}
         onRestore={vi.fn()}
         onDelete={onDelete}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -357,6 +373,7 @@ describe('TrashList', () => {
         onSelect={onSelect}
         onRestore={vi.fn()}
         onDelete={onDelete}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
@@ -376,10 +393,89 @@ describe('TrashList', () => {
         onSelect={vi.fn()}
         onRestore={vi.fn()}
         onDelete={vi.fn()}
+        onEmpty={vi.fn()}
         onBack={vi.fn()}
       />,
     );
 
     expect(screen.getByRole('button', { name: '(제목 없음) 영구 삭제' })).toBeInTheDocument();
+  });
+});
+
+describe('TrashList 휴지통 비우기 (Trash 이슈 5)', () => {
+  // T1
+  it('should "휴지통 비우기" 버튼을 활성 상태로 표시 when 휴지통 노트가 하나 이상', () => {
+    render(
+      <TrashList
+        notes={[createTrashedNote()]}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onEmpty={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '휴지통 비우기' })).toBeEnabled();
+  });
+
+  // T2
+  it('should onEmpty를 호출 when "휴지통 비우기" 버튼 클릭', async () => {
+    const user = userEvent.setup();
+    const onEmpty = vi.fn();
+    render(
+      <TrashList
+        notes={[createTrashedNote()]}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onEmpty={onEmpty}
+        onBack={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '휴지통 비우기' }));
+
+    expect(onEmpty).toHaveBeenCalledTimes(1);
+  });
+
+  // T3
+  it('should "휴지통 비우기" 버튼이 disabled when 휴지통 노트가 없음', () => {
+    render(
+      <TrashList
+        notes={[]}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+        onEmpty={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '휴지통 비우기' })).toBeDisabled();
+  });
+
+  // T4
+  it('should 오류 없이 렌더링되고 클릭해도 동작 없음 when onEmpty가 없음', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <TrashList
+        notes={[createTrashedNote()]}
+        selectedId={null}
+        onSelect={onSelect}
+        onRestore={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole('button', { name: '휴지통 비우기' });
+
+    await user.click(button);
+
+    expect(button).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

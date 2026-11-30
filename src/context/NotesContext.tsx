@@ -13,6 +13,7 @@ interface NotesContextType {
   deleteNote: (id: string) => Promise<void>;
   trashNote: (id: string) => Promise<void>;
   restoreNote: (id: string) => Promise<void>;
+  emptyTrash: () => Promise<void>; // 휴지통 노트 전체 영구 삭제, 일부 실패 시 Error
 }
 
 const NotesContext = createContext<NotesContextType | null>(null);
@@ -52,6 +53,14 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   const restoreNote = (id: string) => updateNote(id, { deletedAt: null });
 
+  const emptyTrash = async (): Promise<void> => {
+    const ids = trashedNotes.map((n) => n.id);
+    const results = await Promise.allSettled(ids.map((id) => api.deleteNote(id)));
+    const removedIds = ids.filter((_, i) => results[i].status === 'fulfilled');
+    setAllNotes((prev) => prev.filter((n) => !removedIds.includes(n.id)));
+    if (removedIds.length < ids.length) throw new Error('Failed to empty trash');
+  };
+
   return (
     <NotesContext.Provider
       value={{
@@ -64,6 +73,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         deleteNote,
         trashNote,
         restoreNote,
+        emptyTrash,
       }}
     >
       {children}
