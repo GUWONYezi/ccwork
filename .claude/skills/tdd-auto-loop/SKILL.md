@@ -121,7 +121,7 @@ description: 이슈 하나를 사용자 승인 없이 끝까지 자동 주행하
 // 2 signature
 {"stage":"signature","status":"OK","created":["src/utils/x.ts"],"skipped":[],"test_files_touched":false}
 // 3 red
-{"stage":"red","status":"OK","test_files":["src/utils/x.test.ts"],"test_count":8,"scenario_count":8,"failed":8,"passed":0,"src_touched":false}
+{"stage":"red","status":"OK","test_files":["src/utils/x.test.ts"],"test_count":8,"scenario_count":8,"failed":7,"passed":1,"regression_tests":[{"id":"D1","file":"src/utils/x.test.ts","reason":"기존 deleteNote가 이미 충족"}],"src_touched":false}
 // 4 green — 내부 피드백 루프 최대 5회
 {"stage":"green","status":"OK","files":["src/utils/x.ts"],"tests_passed":8,"tests_total":8,"full_passed":true,"test_files_touched":false,"db_json_touched":false}
 // 5 ac_verify — 프롬프트: 기능/번호/문서 경로만 전달, 파일 수정 금지 (AC는 갱신된 GitHub 이슈 본문 기준)
@@ -136,21 +136,35 @@ description: 이슈 하나를 사용자 승인 없이 끝까지 자동 주행하
 
 STOP 공통 형식: `{"stage":"green","status":"STOP","reason":"..."}`
 
+### 3단계 red: 회귀 테스트 판정
+
+Red의 원칙은 "새 동작을 검증하는 테스트가 구현 전에 실패한다"이다. 그런데 이슈가 **기존 구현을 재사용**하는 경우(예: Trash [4]의 `deleteNote`) 일부 시나리오는 구현 없이도 통과한다. red subagent는 통과한 테스트마다 아래 기준으로 **회귀 테스트인지 판단**한다.
+
+- **회귀 테스트(허용)**: 통과 원인이 이번 이슈 이전부터 있던 구현(기존 함수/Context/API)이 시나리오 동작을 이미 충족하기 때문이고, 이번 이슈의 signature stub(`throw new Error('not implemented')`)과 무관하다. 이 동작을 앞으로도 유지하는지 지키는 의미가 있다.
+- **회귀 아님(STOP)**: 통과 원인이 단언이 약하거나 틀려서(항상 참, mock이 결과를 그대로 반환, 호출 여부만 확인하는 등) 새 동작을 검증하지 못하는 경우. 이 경우는 테스트 결함이므로 STOP(`red_invalid_test`).
+
+회귀 테스트로 판정하면:
+
+1. 해당 `it` 위에 `// 회귀 테스트: {통과 사유}` 주석을 단다(테스트 로직은 바꾸지 않는다).
+2. `regression_tests`에 `{id, file, reason}`을 넣고 `passed`는 그 건수와 같아야 한다.
+3. 통과 상태 그대로 둔다(억지로 실패시키지 않는다). 5단계 ac-verifier가 회귀 테스트를 AC 근거로 평가할 수 있도록 `issue-{N}.md`의 해당 시나리오 옆에 `(회귀)` 표시를 덧붙인다.
+4. STOP하지 않고 4단계 green으로 진행한다. 메인은 `regression_tests`를 최종 보고에 그대로 남긴다.
+
 ## STOP 조건
 
-| 단계          | STOP 조건                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| preflight 0-A | AC 없음, dirty tree, base 불일치, 브랜치 분기 실패, 인자 오류                                 |
-| 0-B / 0-C     | 점검 불가, 백업 코멘트 실패(백업 전에는 GitHub 본문 수정 금지), `passed=false`                |
-| scenarios     | 이슈 못 찾음/중복, `ac_uncovered` 비어있지 않음                                               |
-| signature     | `test_files_touched=true`                                                                     |
-| red           | `passed>0`, `test_count≠scenario_count`, `src_touched=true`                                   |
-| green         | 내부 5회 후 실패, collect 실패(모듈 없음), `test_files_touched` 또는 `db_json_touched`가 true |
-| ac_verify     | **`ac_passed=false`** (⚠️/❌ 하나라도). 메인이 갭을 고치지 않는다                             |
-| refactor      | 롤백 불가, `test_files_touched=true`                                                          |
-| security      | **severity_max가 high 이상**(audit high/critical, `secrets_exposed>0`, 남은 tsc 오류)         |
-| pr            | commitlint/훅 실패, `port_conflict`, E2E 실패, push/PR 생성 실패                              |
-| 공통          | schema 위반 재시도 후에도 위반                                                                |
+| 단계          | STOP 조건                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| preflight 0-A | AC 없음, dirty tree, base 불일치, 브랜치 분기 실패, 인자 오류                                                                                              |
+| 0-B / 0-C     | 점검 불가, 백업 코멘트 실패(백업 전에는 GitHub 본문 수정 금지), `passed=false`                                                                             |
+| scenarios     | 이슈 못 찾음/중복, `ac_uncovered` 비어있지 않음                                                                                                            |
+| signature     | `test_files_touched=true`                                                                                                                                  |
+| red           | **회귀 테스트가 아닌** 통과 테스트 존재(`passed ≠ regression_tests 건수`), `failed + passed ≠ test_count`, `test_count≠scenario_count`, `src_touched=true` |
+| green         | 내부 5회 후 실패, collect 실패(모듈 없음), `test_files_touched` 또는 `db_json_touched`가 true                                                              |
+| ac_verify     | **`ac_passed=false`** (⚠️/❌ 하나라도). 메인이 갭을 고치지 않는다                                                                                          |
+| refactor      | 롤백 불가, `test_files_touched=true`                                                                                                                       |
+| security      | **severity_max가 high 이상**(audit high/critical, `secrets_exposed>0`, 남은 tsc 오류)                                                                      |
+| pr            | commitlint/훅 실패, `port_conflict`, E2E 실패, push/PR 생성 실패                                                                                           |
+| 공통          | schema 위반 재시도 후에도 위반                                                                                                                             |
 
 ## STOP 처리 (순서 고정)
 
