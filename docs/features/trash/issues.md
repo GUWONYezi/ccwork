@@ -119,6 +119,7 @@
 - 상태: `NotesContext.deleteNote`를 영구 삭제로 사용(전체 배열에서 제거), `useConfirmAction` 재사용
 - 표현: `TrashList` 항목에 '영구 삭제' 버튼
 - 조립: 영구 삭제한 노트가 미리보기 중이면 선택 해제
+- 영향 점검 반영(#11 복구 이슈 머지 결과): `TrashList`에 `onDelete: (id: string) => void`(영구 삭제 Confirm 요청) 추가, 항목 버튼 `aria-label`은 `${제목 또는 '(제목 없음)'} 영구 삭제`, 클릭은 항목 선택으로 번지지 않게 `stopPropagation`(복구 버튼과 같은 방식). `App`의 `TrashSidebar`가 `useNotes().deleteNote`와 복구용과 별개의 `useConfirmAction<string>`으로 영구 삭제 `Confirm`(title '영구 삭제', 되돌릴 수 없다는 한국어 본문)을 렌더링하고, 성공 후 `onDeleted(id)`를 호출한다. `handleDeleted`는 `id === selectedTrashId`일 때만 선택 해제하며 휴지통 뷰는 유지한다. 실패 시 `console.error` + `alert('영구 삭제에 실패했습니다')`. 기존 `TrashList.test.tsx`의 render 호출에 `onDelete`를 추가한다.
 
 ### 완료조건 (Acceptance Criteria)
 
@@ -128,6 +129,9 @@
 - [ ] Given 영구 삭제한 노트를 미리보기 중이었다, When 삭제가 끝난다, Then 미리보기가 비워진다.
 - [ ] Given 영구 삭제가 끝났다, When 앱을 새로고침한다, Then 그 노트는 일반 목록에도 휴지통에도 나타나지 않는다.
 - [ ] Given 영구 삭제 요청이 서버 오류로 실패한다, When 확인을 누른다, Then `alert`로 실패를 알리고 노트는 휴지통에 남는다.
+- [ ] Given 휴지통 항목이 있다, When '영구 삭제' 버튼을 누른다, Then 항목 선택(미리보기 전환)은 일어나지 않는다.
+- [ ] Given 영구 삭제 `Confirm`의 확인을 연속으로 두 번 누른다, When 처리가 끝난다, Then `DELETE`는 한 번만 호출된다.
+- [ ] Given 다른 노트를 미리보기 중이다, When 미리보기 중이 아닌 노트를 영구 삭제한다, Then 미리보기는 그대로 유지되고 사이드바는 휴지통 뷰에 머문다.
 
 ---
 

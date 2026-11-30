@@ -312,3 +312,74 @@ describe('NotesContext.restoreNote (Trash 이슈 3)', () => {
     expect(result.current.trashedNotes).toEqual([trashedTagged]);
   });
 });
+
+describe('NotesContext.deleteNote 영구 삭제 (Trash 이슈 4)', () => {
+  const trashedA: Note = {
+    id: 'test-trashed-1',
+    title: '삭제 노트 A',
+    content: '내용',
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+    deletedAt: '2025-01-10T12:00:00.000Z',
+  };
+  const trashedB: Note = {
+    id: 'test-trashed-2',
+    title: '삭제 노트 B',
+    content: '내용',
+    createdAt: '2025-01-02T00:00:00.000Z',
+    updatedAt: '2025-01-02T00:00:00.000Z',
+    deletedAt: '2025-01-05T12:00:00.000Z',
+  };
+
+  async function setup(initial: Note[]) {
+    vi.mocked(api.fetchNotes).mockResolvedValue(initial);
+    const hook = renderHook(() => useNotes(), { wrapper: NotesProvider });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    return hook;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // D1
+  // 회귀 테스트: 기존 NotesContext.deleteNote가 이미 충족하는 동작이라 Red 단계에서도 통과한다.
+  it('should 해당 노트를 trashedNotes와 notes에서 제거 when 서버가 성공 응답', async () => {
+    vi.mocked(api.deleteNote).mockResolvedValue(undefined);
+    const { result } = await setup([testNotes[0], trashedA]);
+
+    await act(() => result.current.deleteNote('test-trashed-1'));
+
+    expect(api.deleteNote).toHaveBeenCalledWith('test-trashed-1');
+    expect(result.current.trashedNotes.map((n) => n.id)).toEqual([]);
+    expect(result.current.notes.map((n) => n.id)).not.toContain('test-trashed-1');
+  });
+
+  // D2
+  // 회귀 테스트: 기존 NotesContext.deleteNote가 이미 충족하는 동작이라 Red 단계에서도 통과한다.
+  it('should 다른 휴지통 노트와 일반 노트를 그대로 둠 when 휴지통 노트 하나만 영구 삭제', async () => {
+    vi.mocked(api.deleteNote).mockResolvedValue(undefined);
+    const { result } = await setup([testNotes[0], trashedA, trashedB, testNotes[1]]);
+
+    await act(() => result.current.deleteNote('test-trashed-1'));
+
+    expect(result.current.trashedNotes).toEqual([trashedB]);
+    expect(result.current.notes).toEqual([testNotes[0], testNotes[1]]);
+  });
+
+  // D3
+  // 회귀 테스트: 기존 NotesContext.deleteNote가 이미 충족하는 동작이라 Red 단계에서도 통과한다.
+  it('should reject하고 notes와 trashedNotes를 바꾸지 않음 when 서버가 !res.ok 응답', async () => {
+    vi.mocked(api.deleteNote).mockRejectedValue(new Error('Failed to delete note'));
+    const { result } = await setup([testNotes[0], trashedA]);
+
+    await act(async () => {
+      await expect(result.current.deleteNote('test-trashed-1')).rejects.toThrow(
+        'Failed to delete note',
+      );
+    });
+
+    expect(result.current.notes).toEqual([testNotes[0]]);
+    expect(result.current.trashedNotes).toEqual([trashedA]);
+  });
+});

@@ -13,12 +13,33 @@ interface TrashSidebarProps {
   selectedTrashId: string | null;
   onSelect: (id: string) => void;
   onRestored: (id: string) => void;
+  onDeleted: (id: string) => void; // 영구 삭제 성공 후 호출
   onBack: () => void;
 }
 
-// 휴지통 목록: Context의 trashedNotes를 순수 컴포넌트에 연결하고 복구 확인을 처리
-function TrashSidebar({ selectedTrashId, onSelect, onRestored, onBack }: TrashSidebarProps) {
-  const { trashedNotes, restoreNote } = useNotes();
+// 휴지통 목록: Context의 trashedNotes를 순수 컴포넌트에 연결하고 복구/영구 삭제 확인을 처리
+function TrashSidebar({
+  selectedTrashId,
+  onSelect,
+  onRestored,
+  onDeleted,
+  onBack,
+}: TrashSidebarProps) {
+  const { trashedNotes, restoreNote, deleteNote } = useNotes();
+
+  const deleteConfirm = useConfirmAction<string>(async (id) => {
+    await deleteNote(id);
+    onDeleted(id);
+  });
+
+  const handleConfirmDelete = async () => {
+    try {
+      await deleteConfirm.confirm();
+    } catch (e) {
+      console.error('영구 삭제에 실패했습니다', e);
+      alert('영구 삭제에 실패했습니다');
+    }
+  };
 
   const restoreConfirm = useConfirmAction<string>(async (id) => {
     await restoreNote(id);
@@ -41,8 +62,23 @@ function TrashSidebar({ selectedTrashId, onSelect, onRestored, onBack }: TrashSi
         selectedId={selectedTrashId}
         onSelect={onSelect}
         onRestore={restoreConfirm.request}
+        onDelete={deleteConfirm.request}
         onBack={onBack}
       />
+
+      {/* 영구 삭제 확인 */}
+      {deleteConfirm.pending !== null && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center">
+          <Confirm
+            variant="error"
+            title="영구 삭제"
+            onConfirm={handleConfirmDelete}
+            onCancel={deleteConfirm.cancel}
+          >
+            이 노트를 영구 삭제할까요? 삭제한 노트는 되돌릴 수 없습니다.
+          </Confirm>
+        </div>
+      )}
 
       {/* 복구 확인 */}
       {restoreConfirm.pending !== null && (
@@ -108,7 +144,8 @@ function App() {
 
   const handleSelectTrash = (id: string) => setSelectedTrashId(id);
 
-  const handleRestored = (id: string) => {
+  // 복구/영구 삭제로 휴지통에서 빠진 노트가 선택 중이면 선택 해제
+  const handleLeftTrash = (id: string) => {
     if (id === selectedTrashId) setSelectedTrashId(null);
   };
 
@@ -123,7 +160,8 @@ function App() {
             <TrashSidebar
               selectedTrashId={selectedTrashId}
               onSelect={handleSelectTrash}
-              onRestored={handleRestored}
+              onRestored={handleLeftTrash}
+              onDeleted={handleLeftTrash}
               onBack={handleCloseTrash}
             />
           ) : (
