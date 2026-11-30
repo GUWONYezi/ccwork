@@ -146,6 +146,7 @@
 - 상태: `NotesContext`에 `emptyTrash` 추가(휴지통 노트 각각 `DELETE`), `useConfirmAction` 재사용
 - 표현: `TrashList`(또는 휴지통 뷰 헤더)에 '휴지통 비우기' 버튼
 - 조립: 비우기 후 미리보기 선택 해제
+- 영향 점검 반영(#12 영구 삭제 이슈 머지 결과): `emptyTrash`는 `Promise.allSettled`로 휴지통 노트 각각에 `DELETE`를 호출하고, 성공한 id만 한 번의 `setAllNotes`로 전체 배열에서 제거한 뒤 하나라도 실패하면 `Error`를 throw한다(재조회 없음). `NotesContextType`에 `emptyTrash: () => Promise<void>`를 추가한다. `TrashList`에는 `onEmpty?: () => void`(비우기 Confirm 요청)를 `onDelete`와 같은 옵셔널 방식으로 추가해 '휴지통 비우기' 버튼(`aria-label="휴지통 비우기"`)을 두고, 휴지통이 비어 있으면 `disabled`로 한다. `App`의 `TrashSidebar`는 복구용/영구 삭제용과 별개의 세 번째 `useConfirmAction` 인스턴스(대상은 `null`이 아닌 값, 예: `true`)로 비우기 `Confirm`(variant `error`, title '휴지통 비우기', 되돌릴 수 없다는 한국어 본문)을 렌더링하고, 성공 후 `onEmptied()`로 `selectedTrashId`를 해제한다(휴지통 뷰 유지). 실패 시 `console.error` + `alert('휴지통 비우기에 실패했습니다')`이며, 부분 실패 시 `trashedNotes`에서 사라진 노트의 미리보기는 `TrashPreview`가 비운다. 이중 클릭 가드는 `useConfirmAction`이 제공한다. 기존 `TrashList.test.tsx`의 render 호출에 `onEmpty`를 추가하고 `NotesContext.test.tsx`에 `emptyTrash` 케이스를 추가한다.
 
 ### 완료조건 (Acceptance Criteria)
 
@@ -155,3 +156,6 @@
 - [ ] Given 휴지통이 비어 있다, When 휴지통 뷰를 본다, Then '휴지통 비우기' 버튼이 비활성화되거나 보이지 않는다.
 - [ ] Given 비우기를 해도 일반 노트가 있다, When 일반 목록으로 돌아간다, Then 일반 노트는 그대로 남아 있다.
 - [ ] Given 비우기 중 일부 `DELETE`가 실패한다, When 처리가 끝난다, Then `alert`로 실패를 알리고 삭제에 성공한 노트만 목록에서 제거되며 실패한 노트는 휴지통에 남는다.
+- [ ] Given 휴지통 항목을 미리보기 중이다, When 비우기를 확인한다, Then 휴지통 뷰는 유지되고 미리보기가 비워진다.
+- [ ] Given 비우기 `Confirm`의 확인을 연속으로 두 번 누른다, When 처리가 끝난다, Then 각 노트의 `DELETE`는 한 번씩만 호출된다.
+- [ ] Given 비우기 중 일부 `DELETE`가 실패한다, When 처리가 끝난다, Then 사이드바는 휴지통 뷰에 머물고 실패한 노트가 미리보기 중이었다면 미리보기는 유지된다.

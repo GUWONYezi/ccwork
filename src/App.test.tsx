@@ -870,3 +870,168 @@ describe('App 휴지통 영구 삭제 (Trash 이슈 4)', () => {
     expect(screen.getByText('삭제된 노트 C')).toBeInTheDocument();
   });
 });
+
+describe('App 휴지통 비우기 (Trash 이슈 5)', () => {
+  let serverNotes: Note[];
+
+  const GUIDE_TEXT = '노트를 선택하세요';
+  const EMPTY_TEXT = '휴지통이 비어 있습니다';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    serverNotes = [
+      createTestNote({ id: 'test-1', title: '제목 A', content: '내용 A' }),
+      createTestNote({
+        id: 'test-3',
+        title: '삭제된 노트 C',
+        content: '내용 C',
+        deletedAt: '2025-01-10T12:00:00.000Z',
+      }),
+      createTestNote({
+        id: 'test-4',
+        title: '삭제된 노트 D',
+        content: '내용 D',
+        deletedAt: '2025-01-05T12:00:00.000Z',
+      }),
+    ];
+    vi.mocked(api.fetchNotes).mockImplementation(async () => serverNotes);
+    vi.mocked(api.deleteNote).mockImplementation(async (id) => {
+      serverNotes = serverNotes.filter((n) => n.id !== id);
+    });
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  async function openTrash() {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('제목 A'); // 목록 로딩 완료
+    await user.click(screen.getByRole('button', { name: '휴지통' }));
+    await screen.findByText('삭제된 노트 C');
+    return user;
+  }
+
+  const emptyButton = () => screen.getByRole('button', { name: '휴지통 비우기' });
+
+  async function emptyWithConfirm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(emptyButton());
+    await user.click(await screen.findByRole('button', { name: '확인' }));
+  }
+
+  // A1
+  it('should 되돌릴 수 없다는 한국어 안내가 담긴 휴지통 비우기 Confirm을 표시하고 서버 호출은 없음 when "휴지통 비우기" 버튼 클릭', async () => {
+    const user = await openTrash();
+
+    await user.click(emptyButton());
+
+    const dialog = await screen.findByRole('alertdialog', { name: '휴지통 비우기' });
+    expect(dialog).toHaveTextContent(/되돌릴 수 없/);
+    expect(api.deleteNote).not.toHaveBeenCalled();
+    expect(screen.getByText('삭제된 노트 C')).toBeInTheDocument();
+  });
+
+  // A2
+  it('should 서버 호출 없이 Confirm이 닫히고 휴지통 노트가 그대로 남음 when 비우기 Confirm에서 취소 클릭', async () => {
+    const user = await openTrash();
+    await user.click(emptyButton());
+    await screen.findByRole('alertdialog', { name: '휴지통 비우기' });
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.deleteNote).not.toHaveBeenCalled();
+    expect(screen.getByText('삭제된 노트 C')).toBeInTheDocument();
+    expect(screen.getByText('삭제된 노트 D')).toBeInTheDocument();
+  });
+
+  // A3
+  it('should 휴지통의 모든 노트에 DELETE를 호출하고 목록이 "휴지통이 비어 있습니다"로 바뀜 when 비우기 Confirm에서 확인 클릭', async () => {
+    const user = await openTrash();
+
+    await emptyWithConfirm(user);
+
+    expect(await screen.findByText(EMPTY_TEXT)).toBeInTheDocument();
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+    expect(api.deleteNote).toHaveBeenCalledWith('test-3');
+    expect(api.deleteNote).toHaveBeenCalledWith('test-4');
+  });
+
+  // A4
+  it('should 일반 노트가 그대로 남아 있음 when 휴지통을 비우고 "목록으로 돌아가기" 클릭', async () => {
+    const user = await openTrash();
+    await emptyWithConfirm(user);
+    await screen.findByText(EMPTY_TEXT);
+    expect(api.deleteNote).toHaveBeenCalledTimes(2); // 비우기가 실제로 실행되었음을 먼저 확인
+
+    await user.click(screen.getByRole('button', { name: /돌아가기/ }));
+
+    expect(await screen.findByText('제목 A')).toBeInTheDocument();
+    expect(screen.queryByText('삭제된 노트 C')).not.toBeInTheDocument();
+    expect(api.deleteNote).not.toHaveBeenCalledWith('test-1');
+  });
+
+  // A5
+  it('should 휴지통 뷰가 유지되고 미리보기가 안내 문구로 비워짐 when 휴지통 항목을 미리보기 중 비우기를 확인', async () => {
+    const user = await openTrash();
+    await user.click(screen.getByText('삭제된 노트 C'));
+    expect(await screen.findByText('내용 C')).toBeInTheDocument(); // 미리보기 중
+
+    await emptyWithConfirm(user);
+
+    expect(await screen.findByText(GUIDE_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText('내용 C')).not.toBeInTheDocument();
+    expect(screen.getByText(EMPTY_TEXT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /돌아가기/ })).toBeInTheDocument(); // 휴지통 뷰 유지
+  });
+
+  // A6
+  it('should 각 노트의 DELETE를 한 번씩만 호출 when 비우기 Confirm의 확인을 연속으로 두 번 클릭', async () => {
+    // 응답이 늦게 오는 서버를 흉내내 첫 호출이 끝나기 전에 두 번째 클릭이 들어오게 한다
+    vi.mocked(api.deleteNote).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    const user = await openTrash();
+    await user.click(emptyButton());
+    const confirmButton = await screen.findByRole('button', { name: '확인' });
+
+    await user.dblClick(confirmButton);
+
+    await waitFor(() => expect(api.deleteNote).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+  });
+
+  // A7
+  it('should alert("휴지통 비우기에 실패했습니다")로 알리고 성공한 노트만 목록에서 사라지며 실패한 노트는 휴지통에 남음 when 일부 DELETE가 실패', async () => {
+    vi.mocked(api.deleteNote).mockImplementation(async (id) => {
+      if (id === 'test-4') throw new Error('Failed to delete note');
+      serverNotes = serverNotes.filter((n) => n.id !== id);
+    });
+    const user = await openTrash();
+
+    await emptyWithConfirm(user);
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledTimes(1));
+    expect(window.alert).toHaveBeenCalledWith('휴지통 비우기에 실패했습니다');
+    expect(screen.queryByText('삭제된 노트 C')).not.toBeInTheDocument();
+    expect(screen.getByText('삭제된 노트 D')).toBeInTheDocument();
+  });
+
+  // A8
+  it('should 휴지통 뷰에 머물고 실패한 노트의 미리보기가 유지됨 when 일부 DELETE가 실패하고 실패한 노트를 미리보기 중', async () => {
+    vi.mocked(api.deleteNote).mockImplementation(async (id) => {
+      if (id === 'test-4') throw new Error('Failed to delete note');
+      serverNotes = serverNotes.filter((n) => n.id !== id);
+    });
+    const user = await openTrash();
+    await user.click(screen.getByText('삭제된 노트 D'));
+    expect(await screen.findByText('내용 D')).toBeInTheDocument(); // 실패할 노트를 미리보기 중
+
+    await emptyWithConfirm(user);
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('내용 D')).toBeInTheDocument();
+    expect(screen.queryByText(GUIDE_TEXT)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /돌아가기/ })).toBeInTheDocument();
+  });
+});

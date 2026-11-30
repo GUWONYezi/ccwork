@@ -383,3 +383,104 @@ describe('NotesContext.deleteNote 영구 삭제 (Trash 이슈 4)', () => {
     expect(result.current.trashedNotes).toEqual([trashedA]);
   });
 });
+
+describe('NotesContext.emptyTrash 휴지통 비우기 (Trash 이슈 5)', () => {
+  const trashedA: Note = {
+    id: 'test-trashed-1',
+    title: '삭제 노트 A',
+    content: '내용',
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+    deletedAt: '2025-01-10T12:00:00.000Z',
+  };
+  const trashedB: Note = {
+    id: 'test-trashed-2',
+    title: '삭제 노트 B',
+    content: '내용',
+    createdAt: '2025-01-02T00:00:00.000Z',
+    updatedAt: '2025-01-02T00:00:00.000Z',
+    deletedAt: '2025-01-05T12:00:00.000Z',
+  };
+
+  async function setup(initial: Note[]) {
+    vi.mocked(api.fetchNotes).mockResolvedValue(initial);
+    const hook = renderHook(() => useNotes(), { wrapper: NotesProvider });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    return hook;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // E1
+  it('should 휴지통 노트 각각에 DELETE를 호출하고 trashedNotes를 빈 배열로 만듦 when 서버가 모두 성공 응답', async () => {
+    vi.mocked(api.deleteNote).mockResolvedValue(undefined);
+    const { result } = await setup([testNotes[0], trashedA, trashedB]);
+
+    await act(() => result.current.emptyTrash());
+
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+    expect(api.deleteNote).toHaveBeenCalledWith('test-trashed-1');
+    expect(api.deleteNote).toHaveBeenCalledWith('test-trashed-2');
+    expect(result.current.trashedNotes).toEqual([]);
+  });
+
+  // E2
+  it('should 일반 노트를 그대로 둠 when 휴지통과 일반 노트가 섞여 있는 상태에서 호출', async () => {
+    vi.mocked(api.deleteNote).mockResolvedValue(undefined);
+    const { result } = await setup([testNotes[0], trashedA, trashedB, testNotes[1]]);
+
+    await act(() => result.current.emptyTrash());
+
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+    expect(api.deleteNote).not.toHaveBeenCalledWith('test-1');
+    expect(api.deleteNote).not.toHaveBeenCalledWith('test-2');
+    expect(result.current.notes).toEqual([testNotes[0], testNotes[1]]);
+  });
+
+  // E3
+  it('should DELETE를 호출하지 않고 resolve when 휴지통이 비어 있음', async () => {
+    const { result } = await setup(testNotes);
+
+    await act(async () => {
+      await expect(result.current.emptyTrash()).resolves.toBeUndefined();
+    });
+
+    expect(api.deleteNote).not.toHaveBeenCalled();
+    expect(result.current.notes).toEqual(testNotes);
+  });
+
+  // E4
+  it('should reject하고 성공한 노트만 제거하며 실패한 노트는 trashedNotes에 남김 when 일부 DELETE가 !res.ok 응답', async () => {
+    vi.mocked(api.deleteNote).mockImplementation(async (id) => {
+      if (id === 'test-trashed-2') throw new Error('Failed to delete note');
+    });
+    const { result } = await setup([testNotes[0], trashedA, trashedB]);
+
+    await act(async () => {
+      await expect(result.current.emptyTrash()).rejects.toThrow();
+    });
+
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+    expect(result.current.trashedNotes).toEqual([trashedB]);
+    expect(result.current.notes).toEqual([testNotes[0]]);
+  });
+
+  // E5
+  it('should reject하고 어떤 노트도 제거하지 않음 when 모든 DELETE가 실패', async () => {
+    vi.mocked(api.deleteNote).mockRejectedValue(new Error('Failed to delete note'));
+    const { result } = await setup([testNotes[0], trashedA, trashedB]);
+
+    await act(async () => {
+      await expect(result.current.emptyTrash()).rejects.toThrow();
+    });
+
+    expect(api.deleteNote).toHaveBeenCalledTimes(2);
+    expect(result.current.trashedNotes.map((n) => n.id).sort()).toEqual([
+      'test-trashed-1',
+      'test-trashed-2',
+    ]);
+    expect(result.current.notes).toEqual([testNotes[0]]);
+  });
+});

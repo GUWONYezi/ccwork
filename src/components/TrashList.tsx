@@ -6,6 +6,7 @@ interface TrashListProps {
   onSelect: (id: string) => void; // 항목 클릭 시 호출
   onRestore: (id: string) => void; // 복구 버튼 클릭 시 호출 (복구 Confirm 요청)
   onDelete?: (id: string) => void; // 영구 삭제 버튼 클릭 시 호출 (영구 삭제 Confirm 요청)
+  onEmpty?: () => void; // 휴지통 비우기 버튼 클릭 시 호출 (비우기 Confirm 요청)
   onBack: () => void;
 }
 
@@ -15,6 +16,7 @@ export function TrashList({
   onSelect,
   onRestore,
   onDelete,
+  onEmpty,
   onBack,
 }: TrashListProps) {
   return (
@@ -26,6 +28,17 @@ export function TrashList({
         className="self-start rounded-md px-3 py-1.5 text-sm text-tertiary hover:bg-tertiary/2 cursor-pointer"
       >
         목록으로 돌아가기
+      </button>
+
+      {/* 휴지통 비우기 */}
+      <button
+        type="button"
+        aria-label="휴지통 비우기"
+        disabled={notes.length === 0}
+        onClick={() => onEmpty?.()}
+        className="self-start rounded-md px-3 py-1.5 text-sm text-on-surface-variant hover:text-status-error transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        휴지통 비우기
       </button>
 
       {/* 빈 상태 */}

@@ -14,6 +14,7 @@ interface TrashSidebarProps {
   onSelect: (id: string) => void;
   onRestored: (id: string) => void;
   onDeleted: (id: string) => void; // 영구 삭제 성공 후 호출
+  onEmptied: () => void; // 휴지통 비우기 성공 후 호출
   onBack: () => void;
 }
 
@@ -23,9 +24,10 @@ function TrashSidebar({
   onSelect,
   onRestored,
   onDeleted,
+  onEmptied,
   onBack,
 }: TrashSidebarProps) {
-  const { trashedNotes, restoreNote, deleteNote } = useNotes();
+  const { trashedNotes, restoreNote, deleteNote, emptyTrash } = useNotes();
 
   const deleteConfirm = useConfirmAction<string>(async (id) => {
     await deleteNote(id);
@@ -55,6 +57,20 @@ function TrashSidebar({
     }
   };
 
+  const emptyConfirm = useConfirmAction<boolean>(async () => {
+    await emptyTrash();
+    onEmptied();
+  });
+
+  const handleConfirmEmpty = async () => {
+    try {
+      await emptyConfirm.confirm();
+    } catch (e) {
+      console.error('휴지통 비우기에 실패했습니다', e);
+      alert('휴지통 비우기에 실패했습니다');
+    }
+  };
+
   return (
     <>
       <TrashList
@@ -63,6 +79,7 @@ function TrashSidebar({
         onSelect={onSelect}
         onRestore={restoreConfirm.request}
         onDelete={deleteConfirm.request}
+        onEmpty={() => emptyConfirm.request(true)}
         onBack={onBack}
       />
 
@@ -76,6 +93,20 @@ function TrashSidebar({
             onCancel={deleteConfirm.cancel}
           >
             이 노트를 영구 삭제할까요? 삭제한 노트는 되돌릴 수 없습니다.
+          </Confirm>
+        </div>
+      )}
+
+      {/* 휴지통 비우기 확인 */}
+      {emptyConfirm.pending !== null && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center">
+          <Confirm
+            variant="error"
+            title="휴지통 비우기"
+            onConfirm={handleConfirmEmpty}
+            onCancel={emptyConfirm.cancel}
+          >
+            휴지통의 모든 노트를 영구 삭제할까요? 삭제한 노트는 되돌릴 수 없습니다.
           </Confirm>
         </div>
       )}
@@ -149,6 +180,10 @@ function App() {
     if (id === selectedTrashId) setSelectedTrashId(null);
   };
 
+  const handleEmptied = (): void => {
+    setSelectedTrashId(null);
+  };
+
   const isTrashView = sidebarView === 'trash';
 
   return (
@@ -162,6 +197,7 @@ function App() {
               onSelect={handleSelectTrash}
               onRestored={handleLeftTrash}
               onDeleted={handleLeftTrash}
+              onEmptied={handleEmptied}
               onBack={handleCloseTrash}
             />
           ) : (
